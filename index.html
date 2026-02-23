@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <meta name="theme-color" content="#0F172A"/>
+  <meta name="description" content="Offline PF Grievance Manager for EPFO complaints"/>
+  <title>PF Grievance Manager</title>
+
+  <!-- Inline PWA manifest -->
+  <link rel="manifest" href="data:application/manifest+json,{
+    'name': 'PF Grievance Manager',
+    'short_name': 'PF Manager',
+    'start_url': './',
+    'display': 'standalone',
+    'background_color': '#0F172A',
+    'theme_color': '#0F172A',
+    'icons': [{
+      'src': 'data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" rx=\"20\" fill=\"%233B82F6\"/><text x=\"50\" y=\"65\" font-size=\"60\" text-anchor=\"middle\" fill=\"white\" font-weight=\"bold\">PF</text></svg>',
+      'sizes': '192x192',
+      'type': 'image/svg+xml',
+      'purpose': 'any maskable'
+    }]
+  }">
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+    :root {
+      --bg:        #020617;
+      --surface:    #0F172A;
+      --surface2:   #1E293B;
+      --border:     #334155;
+      --text:       #F1F5F9;
+      --text2:      #CBD5E1;
+      --text3:      #94A3B8;
+      --accent:     #3B82F6;
+      --accent-d:   #2563EB;
+      --green:      #10B981;
+      --amber:      #F59E0B;
+    }
+
+    * {
+      margin:0; padding:0; box-sizing:border-box;
+      -webkit-tap-highlight-color:transparent;
+    }
+
+    body {
+      font-family:'Archivo',system-ui,sans-serif;
+      background:var(--bg);
+      color:var(--text);
+      min-height:100vh;
+      overflow-x:hidden;
+    }
+
+    .container {
+      max-width:480px;
+      margin:0 auto;
+      padding-bottom:100px;
+    }
+
+    header {
+      background:var(--surface);
+      padding:16px 20px;
+      position:sticky;
+      top:0;
+      z-index:100;
+      border-bottom:1px solid var(--border);
+      backdrop-filter:blur(10px);
+    }
+
+    .head-row {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      margin-bottom:16px;
+    }
+
+    .logo {
+      display:flex;
+      align-items:center;
+      gap:12px;
+      font-size:20px;
+      font-weight:700;
+    }
+
+    .logo-box {
+      width:40px;height:40px;
+      background:linear-gradient(135deg,var(--accent),var(--accent-d));
+      border-radius:10px;
+      display:grid;
+      place-items:center;
+      font-weight:900;
+      color:white;
+    }
+
+    .stats {
+      display:grid;
+      grid-template-columns:repeat(3,1fr);
+      gap:10px;
+    }
+
+    .stat-card {
+      background:var(--surface2);
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:12px;
+      text-align:center;
+    }
+
+    .stat-num {
+      font-size:26px;
+      font-weight:800;
+    }
+
+    .total    .stat-num { color:#60A5FA; }
+    .pending  .stat-num { color:var(--amber); }
+    .resolved .stat-num { color:var(--green); }
+
+    .stat-lbl {
+      font-size:11px;
+      font-weight:600;
+      color:var(--text3);
+      text-transform:uppercase;
+      margin-top:4px;
+    }
+
+    .toolbar {
+      padding:16px 20px;
+      display:flex;
+      gap:12px;
+      background:var(--surface);
+      border-bottom:1px solid var(--border);
+    }
+
+    .search-wrap { flex:1; position:relative; }
+
+    .search {
+      width:100%;
+      padding:12px 16px 12px 44px;
+      background:var(--surface2);
+      border:1px solid var(--border);
+      border-radius:10px;
+      color:white;
+      font-size:15px;
+    }
+
+    .search-icon {
+      position:absolute;
+      left:16px; top:50%;
+      transform:translateY(-50%);
+      color:var(--text3);
+      font-size:18px;
+    }
+
+    .filter-btn {
+      width:48px;
+      height:48px;
+      background:var(--surface2);
+      border:1px solid var(--border);
+      border-radius:10px;
+      font-size:20px;
+      color:var(--text3);
+    }
+
+    .filter-btn.active {
+      background:var(--accent);
+      color:white;
+      border-color:var(--accent);
+    }
+
+    main { padding:20px; }
+
+    .list-title {
+      font-size:13px;
+      font-weight:700;
+      color:var(--text3);
+      text-transform:uppercase;
+      letter-spacing:0.6px;
+      margin-bottom:12px;
+    }
+
+    .card {
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:16px;
+      margin-bottom:12px;
+      position:relative;
+      cursor:pointer;
+    }
+
+    .card::before {
+      content:"";
+      position:absolute;
+      left:0; top:0;
+      width:4px; height:100%;
+    }
+
+    .card.pending::before  { background:var(--amber); }
+    .card.resolved::before { background:var(--green); }
+
+    .card-header {
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      margin-bottom:10px;
+    }
+
+    .name { font-size:17px; font-weight:700; }
+    .grv   { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text3); }
+
+    .badge {
+      padding:5px 10px;
+      border-radius:6px;
+      font-size:11px;
+      font-weight:700;
+      text-transform:uppercase;
+    }
+
+    .badge.pending  { background:#78350f22; color:var(--amber); border:1px solid #78350f44; }
+    .badge.resolved { background:#064e3b22; color:var(--green); border:1px solid #064e3b44; }
+
+    .meta {
+      display:flex;
+      gap:16px;
+      font-size:14px;
+      color:var(--text2);
+      margin:8px 0;
+    }
+
+    .issue-tag {
+      display:inline-block;
+      color:#60A5FA;
+      font-size:13px;
+      margin-top:6px;
+    }
+
+    .fab {
+      position:fixed;
+      bottom:80px;
+      right:24px;
+      width:64px;
+      height:64px;
+      background:linear-gradient(135deg,var(--accent),var(--accent-d));
+      border-radius:50%;
+      display:grid;
+      place-items:center;
+      font-size:36px;
+      color:white;
+      box-shadow:0 6px 20px #0005;
+      z-index:90;
+    }
+
+    .bottom-bar {
+      position:fixed;
+      bottom:0; left:0; right:0;
+      background:var(--surface);
+      border-top:1px solid var(--border);
+      display:flex;
+      padding:10px 0;
+      z-index:80;
+    }
+
+    .nav-item {
+      flex:1;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:3px;
+      color:var(--text3);
+      font-size:11px;
+      font-weight:600;
+    }
+
+    .nav-item.active { color:var(--accent); }
+
+    /* Modal */
+    .modal {
+      position:fixed;
+      inset:0;
+      background:rgba(0,0,0,0.88);
+      display:none;
+      align-items:flex-end;
+      z-index:200;
+    }
+
+    .modal.active { display:flex; }
+
+    .modal-box {
+      background:var(--surface);
+      width:100%;
+      max-height:92vh;
+      border-radius:20px 20px 0 0;
+      overflow-y:auto;
+    }
+
+    .modal-hdr {
+      padding:20px;
+      border-bottom:1px solid var(--border);
+      position:sticky;
+      top:0;
+      background:var(--surface);
+      z-index:10;
+    }
+
+    .close {
+      position:absolute;
+      right:20px; top:18px;
+      width:36px; height:36px;
+      background:var(--surface2);
+      border:none;
+      border-radius:50%;
+      font-size:24px;
+      color:var(--text3);
+    }
+
+    label.block {
+      display:block;
+      font-size:13px;
+      font-weight:600;
+      color:var(--text3);
+      margin:0 0 8px;
+      text-transform:uppercase;
+      letter-spacing:0.4px;
+    }
+
+    input, select, textarea {
+      width:100%;
+      padding:14px 16px;
+      background:var(--surface2);
+      border:1px solid var(--border);
+      border-radius:10px;
+      color:white;
+      font-size:15px;
+      font-family:inherit;
+    }
+
+    textarea { min-height:100px; resize:vertical; }
+
+    .btn {
+      width:100%;
+      padding:16px;
+      margin:12px 0 8px;
+      border:none;
+      border-radius:10px;
+      font-size:16px;
+      font-weight:700;
+      cursor:pointer;
+    }
+
+    .btn-primary { background:var(--accent); color:white; }
+
+    .empty-state {
+      text-align:center;
+      padding:100px 30px;
+      color:var(--text3);
+      font-size:16px;
+    }
+
+    .detail-modal .info-row {
+      display:flex;
+      justify-content:space-between;
+      padding:10px 0;
+      border-bottom:1px solid var(--border);
+    }
+
+    .detail-modal .info-row:last-child { border-bottom:none; }
+
+    .detail-modal .lbl { color:var(--text3); font-size:13px; }
+    .detail-modal .val { font-weight:600; }
+
+    .timeline-item {
+      position:relative;
+      padding-left:24px;
+      margin:16px 0;
+    }
+
+    .timeline-item::before {
+      content:"";
+      position:absolute;
+      left:8px; top:6px;
+      width:10px; height:10px;
+      background:var(--accent);
+      border:3px solid var(--surface);
+      border-radius:50%;
+    }
+
+    .timeline-date {
+      font-family:'JetBrains Mono',monospace;
+      font-size:11px;
+      color:var(--text3);
+      margin-bottom:4px;
+    }
+
+    .timeline-msg {
+      background:var(--surface2);
+      padding:10px 14px;
+      border-radius:8px;
+      font-size:14px;
+      line-height:1.4;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="head-row">
+      <div class="logo">
+        <div class="logo-box">PF</div>
+        Grievance Manager
+      </div>
+      <div style="color:#10B981;font-size:12px;font-family:monospace;">
+        ● OFFLINE
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card total"><div class="stat-num" id="cnt-total">0</div><div class="stat-lbl">Total</div></div>
+      <div class="stat-card pending"><div class="stat-num" id="cnt-pending">0</div><div class="stat-lbl">Pending</div></div>
+      <div class="stat-card resolved"><div class="stat-num" id="cnt-resolved">0</div><div class="stat-lbl">Resolved</div></div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="search" class="search" id="search" placeholder="Name / UAN / Mobile / GRV" autocomplete="off">
+    </div>
+    <button class="filter-btn" id="btn-filter">⇅</button>
+  </div>
+
+  <main>
+    <div class="list-title">Recent Cases</div>
+    <div id="list"></div>
+  </main>
+
+  <div class="fab" id="fab-add">+</div>
+
+  <div class="bottom-bar">
+    <div class="nav-item active"><span>📋</span>Cases</div>
+    <div class="nav-item"><span>📊</span>Stats</div>
+    <div class="nav-item"><span>⚙️</span>Settings</div>
+  </div>
+
+</div>
+
+<!-- Add Modal -->
+<div class="modal" id="modal-add">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h2>New Grievance</h2>
+      <button class="close" data-close="modal-add">×</button>
+    </div>
+    <div style="padding:20px;">
+      <form id="form-add">
+        <label class="block">Customer Name</label>
+        <input required id="inp-name">
+
+        <label class="block">UAN (12 digits)</label>
+        <input required pattern="[0-9]{12}" maxlength="12" id="inp-uan">
+
+        <label class="block">Mobile (10 digits)</label>
+        <input required pattern="[0-9]{10}" maxlength="10" id="inp-mobile">
+
+        <label class="block">PF Office</label>
+        <select required id="inp-office">
+          <option value="">Select office</option>
+          <option>Delhi</option><option>Mumbai</option><option>Kolkata</option>
+          <option>Chennai</option><option>Bengaluru</option><option>Hyderabad</option>
+          <option>Lucknow</option><option>Kanpur</option><option>Other</option>
+        </select>
+
+        <label class="block">Issue Type</label>
+        <select required id="inp-issue">
+          <option value="">Select issue</option>
+          <option>Transfer Request</option>
+          <option>Withdrawal Delay</option>
+          <option>Name Correction</option>
+          <option>KYC Issue</option>
+          <option>Claim Rejected</option>
+          <option>Passbook / Statement</option>
+          <option>Other</option>
+        </select>
+
+        <label class="block">Description / Initial Note</label>
+        <textarea required id="inp-desc" placeholder="Describe the grievance..."></textarea>
+
+        <button type="submit" class="btn btn-primary">Save Grievance</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal" id="modal-detail">
+  <div class="modal-box detail-modal">
+    <div class="modal-hdr">
+      <h2 id="detail-name">Customer Name</h2>
+      <div id="detail-grv" style="color:var(--text3);font-family:monospace;"></div>
+      <button class="close" data-close="modal-detail">×</button>
+    </div>
+    <div style="padding:20px;">
+      <h3 style="margin:0 0 12px;font-size:15px;color:var(--text3);">Customer Info</h3>
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;">
+        <div class="info-row"><span class="lbl">UAN</span><span class="val" id="detail-uan">-</span></div>
+        <div class="info-row"><span class="lbl">Mobile</span><span class="val" id="detail-mobile">-</span></div>
+        <div class="info-row"><span class="lbl">PF Office</span><span class="val" id="detail-office">-</span></div>
+        <div class="info-row"><span class="lbl">Issue</span><span class="val" id="detail-issue">-</span></div>
+        <div class="info-row"><span class="lbl">Status</span><span class="val" id="detail-status">-</span></div>
+      </div>
+
+      <h3 style="margin:24px 0 12px;font-size:15px;color:var(--text3);">Timeline</h3>
+      <div id="detail-timeline"></div>
+
+      <div style="margin-top:32px;">
+        <button class="btn" id="btn-toggle-status">Toggle Status</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ────────────────────────────────────────────────
+//                  DATA & STORAGE
+// ────────────────────────────────────────────────
+const KEY = 'pf-grv-2026';
+let cases = JSON.parse(localStorage.getItem(KEY)) || [];
+let currentFilter = 'all';
+let currentGrv = null;
+
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(cases));
+  updateCounters();
+  renderList();
+}
+
+function updateCounters() {
+  document.getElementById('cnt-total').textContent    = cases.length;
+  document.getElementById('cnt-pending').textContent  = cases.filter(c=>c.status==='Pending').length;
+  document.getElementById('cnt-resolved').textContent = cases.filter(c=>c.status==='Resolved').length;
+}
+
+function renderList() {
+  const term = document.getElementById('search').value.toLowerCase().trim();
+  const list = document.getElementById('list');
+
+  let filtered = cases.filter(c => {
+    if (currentFilter === 'pending'  && c.status !== 'Pending')  return false;
+    if (currentFilter === 'resolved' && c.status !== 'Resolved') return false;
+
+    if (!term) return true;
+    return (
+      c.name.toLowerCase().includes(term) ||
+      c.uan.includes(term) ||
+      c.mobile.includes(term) ||
+      c.grv.toLowerCase().includes(term)
+    );
+  });
+
+  if (filtered.length === 0) {
+    list.innerHTML = '<div class="empty-state">No matching grievances found</div>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(c => `
+    <div class="card \( {c.status.toLowerCase()}" onclick="openDetail(' \){c.grv}')">
+      <div class="card-header">
+        <div>
+          <div class="name">${c.name}</div>
+          <div class="grv">${c.grv}</div>
+        </div>
+        <div class="badge \( {c.status.toLowerCase()}"> \){c.status}</div>
+      </div>
+      <div class="meta">
+        <div>🏢 ${c.office}</div>
+        <div>📱 ${c.mobile}</div>
+      </div>
+      <div class="issue-tag">${c.issue}</div>
+    </div>
+  `).join('');
+}
+
+// ────────────────────────────────────────────────
+//                 UI FUNCTIONS
+// ────────────────────────────────────────────────
+function openDetail(grv) {
+  currentGrv = cases.find(c => c.grv === grv);
+  if (!currentGrv) return;
+
+  document.getElementById('detail-name').textContent   = currentGrv.name;
+  document.getElementById('detail-grv').textContent    = currentGrv.grv;
+  document.getElementById('detail-uan').textContent    = currentGrv.uan;
+  document.getElementById('detail-mobile').textContent = currentGrv.mobile;
+  document.getElementById('detail-office').textContent = currentGrv.office;
+  document.getElementById('detail-issue').textContent  = currentGrv.issue;
+  document.getElementById('detail-status').textContent = currentGrv.status;
+
+  const tl = document.getElementById('detail-timeline');
+  tl.innerHTML = currentGrv.timeline.map(item => `
+    <div class="timeline-item">
+      <div class="timeline-date">${item.date}</div>
+      <div class="timeline-msg">${item.msg}</div>
+    </div>
+  `).join('');
+
+  document.getElementById('btn-toggle-status').textContent =
+    currentGrv.status === 'Pending' ? 'Mark as Resolved' : 'Re-open (Mark Pending)';
+
+  document.getElementById('modal-detail').classList.add('active');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+}
+
+// ────────────────────────────────────────────────
+//                 EVENT LISTENERS
+// ────────────────────────────────────────────────
+document.getElementById('fab-add').onclick = () => {
+  document.getElementById('form-add').reset();
+  document.getElementById('modal-add').classList.add('active');
+};
+
+document.querySelectorAll('[data-close]').forEach(el => {
+  el.onclick = () => closeModal(el.dataset.close);
+});
+
+document.querySelectorAll('.modal').forEach(m => {
+  m.onclick = e => { if (e.target === m) closeModal(m.id); };
+});
+
+document.getElementById('form-add').onsubmit = e => {
+  e.preventDefault();
+
+  const next = cases.length + 1;
+  const grv = `GRV${String(next).padStart(3,'0')}`;
+
+  cases.push({
+    grv,
+    name:   document.getElementById('inp-name').value.trim(),
+    uan:    document.getElementById('inp-uan').value.trim(),
+    mobile: document.getElementById('inp-mobile').value.trim(),
+    office: document.getElementById('inp-office').value,
+    issue:  document.getElementById('inp-issue').value,
+    desc:   document.getElementById('inp-desc').value.trim(),
+    status: 'Pending',
+    timeline: [{
+      date: new Date().toISOString().split('T')[0],
+      msg:  document.getElementById('inp-desc').value.trim() || '(initial entry)'
+    }]
+  });
+
+  save();
+  closeModal('modal-add');
+};
+
+document.getElementById('search').oninput = renderList;
+
+document.getElementById('btn-filter').onclick = () => {
+  const cycle = ['all','pending','resolved'];
+  const idx = cycle.indexOf(currentFilter);
+  currentFilter = cycle[(idx + 1) % 3];
+  document.getElementById('btn-filter').classList.toggle('active', currentFilter !== 'all');
+  renderList();
+};
+
+document.getElementById('btn-toggle-status').onclick = () => {
+  if (!currentGrv) return;
+  currentGrv.status = currentGrv.status === 'Pending' ? 'Resolved' : 'Pending';
+  currentGrv.timeline.push({
+    date: new Date().toISOString().split('T')[0],
+    msg: `Status changed to ${currentGrv.status}`
+  });
+  save();
+  closeModal('modal-detail');
+  renderList();
+};
+
+// Init
+updateCounters();
+renderList();
+</script>
+</body>
+  </html>
